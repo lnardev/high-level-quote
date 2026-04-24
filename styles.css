@@ -1,0 +1,26 @@
+/* ========================================
+   Estimador de Proyectos de Software
+   Estilos Personalizados
+   ======================================== */
+
+/* Ocultar las flechas de los inputs numéricos para un diseño más limpio */
+input[type=number]::-webkit-inner-spin-button,
+input[type=number]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+input[type=number] {
+    -moz-appearance: textfield;
+}
+
+/* Clase aplicada dinámicamente durante la exportación a PNG */
+.exporting .hide-on-export {
+    display: none !important;
+}
+.exporting input,
+.exporting textarea {
+    border-color: transparent !important;
+    background-color: transparent !important;
+    resize: none !important;
+    box-shadow: none !important;
+}

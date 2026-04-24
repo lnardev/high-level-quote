@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estimador Profesional de Requerimientos</title>
+    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
+    <!-- Tailwind CSS para los estilos UI/UX -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- FontAwesome para los íconos -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Librerías para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <!-- Librería para exportar a Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+    <!-- Estilos personalizados -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased p-4 md:p-8">
+
+    <!-- Modal de Alerta Personalizada (Reemplazo de alert) -->
+    <div id="custom-alert" class="hidden fixed inset-0 bg-slate-900 bg-opacity-50 flex items-center justify-center z-50 transition-opacity">
+        <div class="bg-white rounded-xl p-6 max-w-sm w-full shadow-2xl transform transition-all">
+            <div class="flex items-center gap-3 mb-4 text-amber-500">
+                <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                <h3 class="text-lg font-bold text-slate-800">Aviso</h3>
+            </div>
+            <p id="custom-alert-message" class="text-slate-600 mb-6 text-sm"></p>
+            <div class="flex justify-end">
+                <button onclick="cerrarAlerta()" class="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm">Entendido</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel de Control Flotante (Fuera del área de exportación) -->
+    <div class="max-w-5xl mx-auto mb-6 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-slate-800">Estimador de Proyectos de Software !</h1>
+            <p class="text-sm text-slate-500">Herramienta de cotización de alto y bajo nivel</p>
+        </div>
+        <div class="flex gap-3">
+            <button onclick="exportarExcel()" id="btn-exportar-excel" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2 font-medium">
+                <i class="fa-solid fa-file-excel"></i> <span>Exportar a Excel</span>
+            </button>
+            <button onclick="exportarPDF()" id="btn-exportar" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg shadow-sm transition-colors flex items-center gap-2 font-medium">
+                <i class="fa-solid fa-file-pdf"></i> <span>Exportar a PDF</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Área de Documento a Exportar -->
+    <div id="documento-estimacion" class="max-w-5xl mx-auto bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden">
+
+        <!-- Cabecera del Documento -->
+        <div class="bg-slate-800 text-white p-8">
+            <div class="flex flex-col md:flex-row justify-between gap-4">
+                <div class="w-full md:w-2/5">
+                    <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">Nombre del Proyecto / Requerimiento</label>
+                    <textarea rows="1" placeholder="Ej. Portal de Gestión de Clientes..." oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" class="w-full bg-slate-700 border-transparent focus:border-indigo-400 focus:bg-slate-600 text-white rounded p-2 transition-colors outline-none text-lg font-semibold placeholder-slate-400 resize-none overflow-hidden block"></textarea>
+                </div>
+                <div class="w-full md:w-1/5">
+                    <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">Analista / Autor</label>
+                    <textarea rows="1" placeholder="Tu Nombre" oninput="this.style.height = ''; this.style.height = this.scrollHeight + 'px'" class="w-full bg-slate-700 border-transparent focus:border-indigo-400 focus:bg-slate-600 text-white rounded p-2 transition-colors outline-none placeholder-slate-400 resize-none overflow-hidden block"></textarea>
+                </div>
+                <div class="w-full md:w-1/5">
+                    <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">Tarifa Hora (€)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2 text-slate-300">€</span>
+                        <input type="number" id="tarifa-hora" value="14" oninput="calcularTotales()" class="w-full bg-slate-700 border-transparent focus:border-indigo-400 focus:bg-slate-600 text-white rounded p-2 pl-8 transition-colors outline-none font-semibold">
+                    </div>
+                </div>
+                <div class="w-full md:w-1/5">
+                    <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1">TRM (EUR a COP)</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-2 text-slate-300">$</span>
+                        <input type="number" id="trm-cop" value="4200" oninput="calcularTotales()" class="w-full bg-slate-700 border-transparent focus:border-indigo-400 focus:bg-slate-600 text-white rounded p-2 pl-7 transition-colors outline-none font-semibold text-sm">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="p-8">
+            <!-- Sección: Requerimientos Base -->
+            <div class="mb-10">
+                <div class="flex justify-between items-end border-b border-slate-200 pb-2 mb-4">
+                    <h2 class="text-lg font-semibold text-slate-800">1. Desglose de Requerimientos (Desarrollo)</h2>
+                    <button onclick="agregarFila()" class="text-sm text-indigo-600 hover:text-indigo-800 font-medium hide-on-export flex items-center gap-1">
+                        <i class="fa-solid fa-plus"></i> Añadir Requerimiento
+                    </button>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-600 text-sm">
+                                <th class="p-3 font-medium rounded-tl-lg w-12">N°</th>
+                                <th class="p-3 font-medium w-3/5">Descripción del Requerimiento / Nota Técnica</th>
+                                <th class="p-3 font-medium w-24 text-right pr-6">Horas</th>
+                                <th class="p-3 font-medium w-32 text-right">Costo Base</th>
+                                <th class="p-3 font-medium w-12 text-center hide-on-export rounded-tr-lg"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-requerimientos" class="text-sm">
+                            <!-- Las filas se inyectan mediante JavaScript -->
+                        </tbody>
+                        <tfoot>
+                            <tr class="bg-slate-50 border-t border-slate-200 font-semibold text-slate-700">
+                                <td colspan="2" class="p-3 text-right">Subtotal Desarrollo:</td>
+                                <td id="subtotal-horas-dev" class="p-3 text-center bg-indigo-50 text-indigo-700">0h</td>
+                                <td id="subtotal-costo-dev" class="p-3 text-right bg-indigo-50 text-indigo-700">0,00 €</td>
+                                <td class="hide-on-export"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Sección: Fases Adicionales y Holgura -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-10">
+
+                <!-- Panel de Configuración de Porcentajes -->
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">2. Esfuerzos Adicionales Estimados</h2>
+                    <p class="text-xs text-slate-500 mb-4">Ajusta los porcentajes según la complejidad del proyecto. Se calculan sobre el subtotal de desarrollo.</p>
+
+                    <div class="space-y-3 text-sm">
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600"><i class="fa-solid fa-code-pull-request w-5 text-slate-400"></i> Revisión de Código:</span>
+                            <div class="flex items-center gap-3">
+                                <span id="horas-calc-revision" class="text-slate-400 text-xs font-medium w-8 text-right">0h</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="pct-revision" value="10" oninput="calcularTotales()" class="w-16 p-1 border border-slate-300 rounded text-center focus:outline-indigo-500 hide-arrows">
+                                    <span class="text-slate-500">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600"><i class="fa-solid fa-vial w-5 text-slate-400"></i> Pruebas (QA):</span>
+                            <div class="flex items-center gap-3">
+                                <span id="horas-calc-pruebas" class="text-slate-400 text-xs font-medium w-8 text-right">0h</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="pct-pruebas" value="20" oninput="calcularTotales()" class="w-16 p-1 border border-slate-300 rounded text-center focus:outline-indigo-500 hide-arrows">
+                                    <span class="text-slate-500">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600"><i class="fa-solid fa-rocket w-5 text-slate-400"></i> Salida a Producción:</span>
+                            <div class="flex items-center gap-3">
+                                <span id="horas-calc-produccion" class="text-slate-400 text-xs font-medium w-8 text-right">0h</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="pct-produccion" value="5" oninput="calcularTotales()" class="w-16 p-1 border border-slate-300 rounded text-center focus:outline-indigo-500 hide-arrows">
+                                    <span class="text-slate-500">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-slate-600"><i class="fa-solid fa-wrench w-5 text-slate-400"></i> Ajustes / Correcciones:</span>
+                            <div class="flex items-center gap-3">
+                                <span id="horas-calc-ajustes" class="text-slate-400 text-xs font-medium w-8 text-right">0h</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="pct-ajustes" value="10" oninput="calcularTotales()" class="w-16 p-1 border border-slate-300 rounded text-center focus:outline-indigo-500 hide-arrows">
+                                    <span class="text-slate-500">%</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="pt-3 border-t border-slate-100 flex justify-between items-center">
+                            <span class="text-slate-800 font-medium"><i class="fa-solid fa-shield-halved w-5 text-indigo-400"></i> Holgura Recomendada:</span>
+                            <div class="flex items-center gap-3">
+                                <span id="horas-calc-holgura" class="text-indigo-400 text-xs font-bold w-8 text-right">0h</span>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="pct-holgura" value="15" oninput="calcularTotales()" class="w-16 p-1 bg-indigo-50 border border-indigo-200 rounded text-center text-indigo-800 font-semibold focus:outline-indigo-500 hide-arrows">
+                                    <span class="text-slate-500">%</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumen Final -->
+                <div class="bg-slate-50 rounded-lg border border-slate-200 p-6 flex flex-col justify-between">
+                    <div>
+                        <h2 class="text-lg font-semibold text-slate-800 border-b border-slate-200 pb-2 mb-4">3. Resumen de Estimación</h2>
+
+                        <div class="space-y-2 text-sm text-slate-600">
+                            <div class="flex justify-between">
+                                <span>Horas Netas Desarrollo:</span>
+                                <span id="res-horas-dev" class="font-medium text-slate-800">0h</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Horas Esfuerzo Adicional:</span>
+                                <span id="res-horas-adicionales" class="font-medium text-slate-800">0h</span>
+                            </div>
+                            <div class="flex justify-between text-indigo-700">
+                                <span>Horas Holgura (Riesgo):</span>
+                                <span id="res-horas-holgura" class="font-medium">0h</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 border-t border-slate-200 pt-4">
+                        <div class="flex justify-between items-end mb-2">
+                            <span class="text-slate-500 uppercase tracking-wider text-xs font-semibold">Total Tiempo Estimado</span>
+                            <span id="total-general-horas" class="text-2xl font-bold text-slate-800">0h</span>
+                        </div>
+                        <div class="flex justify-between items-start mt-4">
+                            <span class="text-slate-500 uppercase tracking-wider text-xs font-semibold mt-2">Costo Total Estimado</span>
+                            <div class="flex flex-col items-end">
+                                <span id="total-general-costo" class="text-3xl font-bold text-indigo-600 leading-none">0,00 €</span>
+                                <span id="total-general-cop" class="text-sm font-medium text-slate-400 mt-1">0 COP</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Pie del documento -->
+        <div class="bg-slate-50 p-4 text-center text-xs text-slate-400 border-t border-slate-200">
+            Generado por Herramienta de Estimación UX/UI • Los valores presentados son estimaciones de alto nivel.
+        </div>
+    </div>
+
+    <!-- Script de aplicación -->
+    <script src="app.js"></script>
+</body>
+</html>
