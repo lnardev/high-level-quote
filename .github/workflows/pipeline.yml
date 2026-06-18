@@ -45,7 +45,7 @@ jobs:
 
       - name: Sync files to Nginx
         run: |
-          rsync -av --delete \
+          rsync -av --delete --no-owner --no-group \
             --exclude='.git/' \
             --exclude='.github/' \
             --exclude='README.md' \
