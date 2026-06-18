@@ -1,0 +1,54 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate JavaScript syntax
+        run: node --check app.js
+
+      - name: Validate HTML
+        run: npx --yes htmlhint index.html
+
+      - name: Scan for hardcoded secrets
+        run: |
+          if grep -rEi "(api_key|apikey|password|secret|token)\s*[:=]\s*['\"][^'\"]{8,}" . \
+              --include="*.js" --include="*.html" --exclude-dir=".git"; then
+            echo "ERROR: Possible hardcoded credentials detected"
+            exit 1
+          fi
+
+  deploy:
+    name: Deploy to Nginx
+    needs: quality
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sync files to Nginx
+        run: |
+          rsync -av --delete \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='README.md' \
+            --exclude='AGENTS.md' \
+            "${{ github.workspace }}/" \
+            /usr/share/nginx/html/high-level-quote/
